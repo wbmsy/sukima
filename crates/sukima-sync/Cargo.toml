@@ -1,0 +1,28 @@
+[package]
+name = "sukima-sync"
+description = "End-to-end encrypted sync client and HLC"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+argon2 = { version = "0.6.0", default-features = false, features = ["alloc"] }
+base64 = "0.23.1"
+chacha20poly1305 = { version = "0.11.0", default-features = false, features = ["alloc"] }
+chrono = { version = "0.4.46", default-features = false, features = ["std"] }
+getrandom = "0.4.4"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+sukima-core.workspace = true
+thiserror = "2.0.21"
+ureq = "3.6.0"
+zeroize = "1.9.2"
+
+[lints]
+workspace = true
+
+[features]
+# An in-memory sync server, for tests in other crates.
+fake = []

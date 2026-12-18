@@ -1,0 +1,10 @@
+/target
+.direnv/
+result
+result-*
+
+# secrets
+.env
+.env.*
+*.pem
+*.key

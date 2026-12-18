@@ -1,0 +1,33 @@
+[package]
+name = "sukima-cli"
+description = "Command-line interface for sukima"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+sukima-core.workspace = true
+sukima-store.workspace = true
+sukima-calendar.workspace = true
+sukima-sync.workspace = true
+sukima-suggest.workspace = true
+clap = { version = "4.6.10", features = ["derive", "env"] }
+anyhow = "1.0.105"
+serde_json = "1.0.157"
+serde = { version = "1.0.230", features = ["derive"] }
+chrono = { version = "0.4.46", default-features = false, features = ["std", "clock"] }
+opener = "0.9.0"
+rpassword = "7.5.5"
+
+[dev-dependencies]
+base64 = "0.23.1"
+sukima-sync = { workspace = true, features = ["fake"] }
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "sukima"
+path = "src/main.rs"

@@ -1,0 +1,203 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  RUSTFLAGS: -D warnings
+
+jobs:
+  fmt:
+    name: rustfmt
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - run: cargo fmt --all -- --check
+
+  frontend:
+    name: frontend (svelte-check, build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: apps/app/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: apps/app/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
+      - run: pnpm build
+
+  server:
+    name: sync server (tsc, vitest)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: server/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: server/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
+      - run: pnpm test
+
+  rust:
+    name: clippy + test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Tauri's Linux libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libsoup-3.0-dev \
+            librsvg2-dev libayatana-appindicator3-dev
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: apps/app/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: apps/app/pnpm-lock.yaml
+      - name: Build the frontend (embedded into the app)
+        working-directory: apps/app
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - run: cargo test --workspace
+      - name: Build the desktop app (release, no installer)
+        working-directory: apps/app
+        run: pnpm dlx @tauri-apps/cli@2.13.0 build --no-bundle
+      - name: Upload the desktop app (for trying it and measuring startup)
+        uses: actions/upload-artifact@v4
+        with:
+          name: sukima-app-${{ runner.os }}
+          path: |
+            target/release/sukima-app
+            target/release/sukima-app.exe
+          if-no-files-found: ignore
+          retention-days: 14
+
+  android:
+    name: android (clippy, APK)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      # The runner's SDK has the NDK; the app compiles against API 37. 26 is
+      # the app's minSdk.
+      - name: Android SDK platform and NDK paths
+        run: |
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          platform=$("$sdk" --list 2>/dev/null | grep -oE "platforms;android-37(\.0)?\b" | head -1)
+          yes | "$sdk" "${platform:-platforms;android-37}" > /dev/null
+          ndk="$ANDROID_NDK_LATEST_HOME"
+          bin="$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          {
+            echo "NDK_HOME=$ndk"
+            echo "CC_aarch64_linux_android=$bin/aarch64-linux-android26-clang"
+            echo "AR_aarch64_linux_android=$bin/llvm-ar"
+            echo "CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=$bin/aarch64-linux-android26-clang"
+          } >> "$GITHUB_ENV"
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: apps/app/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: apps/app/pnpm-lock.yaml
+      - name: Build the frontend
+        working-directory: apps/app
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+          targets: aarch64-linux-android
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: android
+      - run: cargo clippy -p sukima-app -p tauri-plugin-sukima-android --target aarch64-linux-android --all-targets -- -D warnings
+      # Gradle's Rust step (gen/android/buildSrc) runs `cargo tauri`, so the CLI
+      # must be the cargo subcommand here, not the npm package.
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: tauri-cli@2.13.0
+      # With the signing key in the repository's secrets, a release APK that
+      # installs over the previous one; without it, a debug APK.
+      - name: Signing key
+        id: key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "release=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/sukima.jks"
+          {
+            echo "storeFile=$RUNNER_TEMP/sukima.jks"
+            echo "storePassword=$KEYSTORE_PASSWORD"
+            echo "keyAlias=sukima"
+            echo "keyPassword=$KEYSTORE_PASSWORD"
+          } > apps/app/src-tauri/gen/android/keystore.properties
+          echo "release=true" >> "$GITHUB_OUTPUT"
+      - name: Build the APK (arm64)
+        working-directory: apps/app
+        run: |
+          if [ "${{ steps.key.outputs.release }}" = true ]; then
+            cargo tauri android build --apk --target aarch64
+          else
+            cargo tauri android build --apk --debug --target aarch64
+          fi
+      - name: Remove the signing key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/sukima.jks" apps/app/src-tauri/gen/android/keystore.properties
+      - name: Upload the APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: sukima-android
+          path: apps/app/src-tauri/gen/android/app/build/outputs/apk/**/*.apk
+          retention-days: 14

@@ -1,0 +1,17 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "sukima-sync",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-20",
+  "observability": { "enabled": false },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "sukima",
+      // Replace with the id printed by `pnpm wrangler d1 create sukima` (see README.md).
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ]
+  // SYNC_TOKEN is a secret: `pnpm wrangler secret put SYNC_TOKEN`, never here.
+}

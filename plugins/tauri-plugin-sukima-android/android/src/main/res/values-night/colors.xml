@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Colors of the widget previews in the widget picker (dark). -->
+<resources>
+    <color name="sukima_preview_bg">#FF1E1F20</color>
+    <color name="sukima_preview_text">#FFE3E3E3</color>
+    <color name="sukima_preview_muted">#FF9AA0A6</color>
+    <color name="sukima_preview_accent">#FF8AB4F8</color>
+    <color name="sukima_preview_accent_bg">#FF0B57D0</color>
+    <color name="sukima_preview_on_accent">#FF062E6F</color>
+    <color name="sukima_preview_sunday">#FFF28B82</color>
+</resources>

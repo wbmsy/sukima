@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sukima_widget_label">sukima 月</string>
+    <string name="sukima_notice_channel">隙間とタスクの時間</string>
+    <string name="sukima_widget_description">予定を色つきで表示。日付をタップするとその日のタイムラインを開きます</string>
+    <string name="sukima_tasks_widget_label">sukima タスク</string>
+    <string name="sukima_tasks_widget_description">今の隙間と、まだのタスクを今日・これから・いつでもに分けて表示。○で完了、＋で追加</string>
+</resources>

@@ -1,0 +1,319 @@
+/* Themes (Settings → 見た目): the colors below, per `data-theme` on <html>.
+ * The same attribute on any element shows that theme there (the previews).
+ * Each theme has a light and a dark side, chosen by the system. */
+:root {
+  color-scheme: light dark;
+  --radius: 8px;
+  --font-heading: inherit;
+  font-family:
+    Roboto, "Google Sans Text", system-ui, -apple-system, "Segoe UI", "Hiragino Sans",
+    "Noto Sans JP", "Noto Sans CJK JP", "Yu Gothic UI", sans-serif;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.4;
+  letter-spacing: 0.01em;
+  background: var(--bg);
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* 標準：白地に青 */
+:root,
+[data-theme="standard"] {
+  --bg: #f8f9fa;
+  --surface: #ffffff;
+  --text: #1f1f1f;
+  --muted: #5f6368;
+  --line: #e1e3e1;
+  --gap: #137333;
+  --gap-bg: #eef7f0;
+  --gap-line: #a8d5b5;
+  --now: #d93025;
+  --accent: #1a73e8;
+  --on-accent: #ffffff;
+  --primary: #137333;
+  --on-primary: #ffffff;
+  --error: #9b1c1c;
+  --error-bg: #fde8e8;
+  --danger: #c5221f;
+  --sun: #d1435b;
+  --sat: #2f6fd6;
+}
+@media (prefers-color-scheme: dark) {
+  :root,
+  [data-theme="standard"] {
+    --bg: #131314;
+    --surface: #1e1f20;
+    --text: #e3e3e3;
+    --muted: #9aa0a6;
+    --line: #3c4043;
+    --gap: #81c995;
+    --gap-bg: #1a2a20;
+    --gap-line: #2f5a3d;
+    --now: #f28b82;
+    --accent: #8ab4f8;
+    --on-accent: #0b1d3a;
+    --primary: #81c995;
+    --on-primary: #0f2417;
+    --error: #f2b8b5;
+    --error-bg: #3b1f1f;
+    --danger: #f28b82;
+    --sun: #f28b9b;
+    --sat: #8ab4f8;
+  }
+}
+
+/* 生成り：和紙の生成り色、藍（あい）、萌葱（もえぎ）、朱（しゅ） */
+[data-theme="kinari"] {
+  --bg: #f5f1e8;
+  --surface: #fffdf7;
+  --text: #2b2620;
+  --muted: #776d60;
+  --line: #e4dccd;
+  --gap: #4d7a3a;
+  --gap-bg: #eef1e2;
+  --gap-line: #c3d1a8;
+  --now: #c8553d;
+  --accent: #2f4f7f;
+  --on-accent: #ffffff;
+  --primary: #2f4f7f;
+  --on-primary: #ffffff;
+  --error: #8f2d1f;
+  --error-bg: #f8e3dc;
+  --danger: #b5452f;
+  --sun: #b5452f;
+  --sat: #2f4f7f;
+  --font-heading: "Noto Serif JP", "Noto Serif CJK JP", "Hiragino Mincho ProN", "Yu Mincho", serif;
+}
+@media (prefers-color-scheme: dark) {
+  [data-theme="kinari"] {
+    --bg: #1c1a17;
+    --surface: #262320;
+    --text: #ebe4d6;
+    --muted: #a39985;
+    --line: #3a352e;
+    --gap: #a8c38c;
+    --gap-bg: #252b1e;
+    --gap-line: #46553a;
+    --now: #e98a6f;
+    --accent: #9db4d6;
+    --on-accent: #15202f;
+    --primary: #9db4d6;
+    --on-primary: #15202f;
+    --error: #f0b4a6;
+    --error-bg: #3a221c;
+    --danger: #e98a6f;
+    --sun: #e98a6f;
+    --sat: #9db4d6;
+  }
+}
+
+/* 抹茶：抹茶、白茶（しらちゃ）、青竹 */
+[data-theme="matcha"] {
+  --bg: #f2f3ea;
+  --surface: #fbfbf6;
+  --text: #2a2e22;
+  --muted: #6d7263;
+  --line: #dcdfcf;
+  --gap: #3f7a5a;
+  --gap-bg: #e5efe6;
+  --gap-line: #b0cdb9;
+  --now: #b85a3c;
+  --accent: #5f7a2e;
+  --on-accent: #ffffff;
+  --primary: #4a5e2a;
+  --on-primary: #ffffff;
+  --error: #8f3324;
+  --error-bg: #f6e2da;
+  --danger: #b5492f;
+  --sun: #b5492f;
+  --sat: #3d6a8a;
+}
+@media (prefers-color-scheme: dark) {
+  [data-theme="matcha"] {
+    --bg: #171a14;
+    --surface: #20241b;
+    --text: #e6e8dc;
+    --muted: #9ea38f;
+    --line: #343a2c;
+    --gap: #8fc4a3;
+    --gap-bg: #1d2b22;
+    --gap-line: #3b5a46;
+    --now: #e08a6c;
+    --accent: #b5c97a;
+    --on-accent: #1b2110;
+    --primary: #b5c97a;
+    --on-primary: #1b2110;
+    --error: #f0b5a5;
+    --error-bg: #38221b;
+    --danger: #e08a6c;
+    --sun: #e08a6c;
+    --sat: #8fb6d4;
+  }
+}
+
+/* 桜鼠：灰みの桜色（桜鼠）、薄紅、青磁 */
+[data-theme="sakura"] {
+  --bg: #f8f3f3;
+  --surface: #fffbfb;
+  --text: #3a2f32;
+  --muted: #86777b;
+  --line: #ecdfe1;
+  --gap: #3f7d6e;
+  --gap-bg: #e6f1ed;
+  --gap-line: #a9cfc3;
+  --now: #c84f5a;
+  --accent: #b45a74;
+  --on-accent: #ffffff;
+  --primary: #a24d66;
+  --on-primary: #ffffff;
+  --error: #8f2d3a;
+  --error-bg: #f9e1e4;
+  --danger: #c0485a;
+  --sun: #c0485a;
+  --sat: #5d74a8;
+}
+@media (prefers-color-scheme: dark) {
+  [data-theme="sakura"] {
+    --bg: #1d181a;
+    --surface: #272123;
+    --text: #efe4e6;
+    --muted: #ab9a9e;
+    --line: #3d3437;
+    --gap: #8fcbb9;
+    --gap-bg: #1e2b27;
+    --gap-line: #3c5b52;
+    --now: #f0909a;
+    --accent: #e6a3b6;
+    --on-accent: #3a1a24;
+    --primary: #e6a3b6;
+    --on-primary: #3a1a24;
+    --error: #f4b6bf;
+    --error-bg: #3c2025;
+    --danger: #f0909a;
+    --sun: #f0909a;
+    --sat: #a9b9e6;
+  }
+}
+
+/* 藍：藍染めの青、白、青竹 */
+[data-theme="ai"] {
+  --bg: #eff2f6;
+  --surface: #fbfcfe;
+  --text: #1b2433;
+  --muted: #5d6779;
+  --line: #d6dce6;
+  --gap: #2f7a66;
+  --gap-bg: #e2f0eb;
+  --gap-line: #a3cfc1;
+  --now: #c9483d;
+  --accent: #1f4a7a;
+  --on-accent: #ffffff;
+  --primary: #1f4a7a;
+  --on-primary: #ffffff;
+  --error: #8f2a22;
+  --error-bg: #f8e1de;
+  --danger: #c0443a;
+  --sun: #c0443a;
+  --sat: #1f4a7a;
+}
+@media (prefers-color-scheme: dark) {
+  [data-theme="ai"] {
+    --bg: #0e1420;
+    --surface: #16202f;
+    --text: #dfe6f0;
+    --muted: #93a0b4;
+    --line: #2a3649;
+    --gap: #7fc7b0;
+    --gap-bg: #14282a;
+    --gap-line: #2f5a54;
+    --now: #f08a80;
+    --accent: #8fb4e3;
+    --on-accent: #0e1a2c;
+    --primary: #8fb4e3;
+    --on-primary: #0e1a2c;
+    --error: #f2b3ab;
+    --error-bg: #3a1f22;
+    --danger: #f08a80;
+    --sun: #f08a80;
+    --sat: #8fb4e3;
+  }
+}
+
+/* くすみ：グレージュ、くすんだ青、セージ、テラコッタ */
+[data-theme="kusumi"] {
+  --bg: #f3f0ec;
+  --surface: #fbf9f6;
+  --text: #3a3532;
+  --muted: #857c75;
+  --line: #e3ddd6;
+  --gap: #5f7a64;
+  --gap-bg: #e9eee7;
+  --gap-line: #bccbbd;
+  --now: #c0705f;
+  --accent: #56738c;
+  --on-accent: #ffffff;
+  --primary: #56738c;
+  --on-primary: #ffffff;
+  --error: #8a3d33;
+  --error-bg: #f5e4df;
+  --danger: #b9604f;
+  --sun: #b9604f;
+  --sat: #56738c;
+}
+@media (prefers-color-scheme: dark) {
+  [data-theme="kusumi"] {
+    --bg: #1e1c1b;
+    --surface: #282624;
+    --text: #ebe6e0;
+    --muted: #a59d95;
+    --line: #3b3734;
+    --gap: #a9c2ab;
+    --gap-bg: #232a24;
+    --gap-line: #46564a;
+    --now: #e0998a;
+    --accent: #a8bfd2;
+    --on-accent: #1c2631;
+    --primary: #a8bfd2;
+    --on-primary: #1c2631;
+    --error: #efbcb2;
+    --error-bg: #3a2522;
+    --danger: #e0998a;
+    --sun: #e0998a;
+    --sat: #a8bfd2;
+  }
+}
+
+h1,
+h2 {
+  font-family: var(--font-heading);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}

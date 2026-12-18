@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Notifications when a gap begins or a task's time comes (asked for
+         only when turned on in the settings). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <application>
+        <receiver
+            android:name="app.sukima.plugin.NoticeReceiver"
+            android:exported="false" />
+        <receiver
+            android:name="app.sukima.plugin.MonthWidgetReceiver"
+            android:exported="true"
+            android:label="@string/sukima_widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/sukima_month_widget_info" />
+        </receiver>
+        <receiver
+            android:name="app.sukima.plugin.TaskWidgetReceiver"
+            android:exported="true"
+            android:label="@string/sukima_tasks_widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/sukima_tasks_widget_info" />
+        </receiver>
+    </application>
+</manifest>

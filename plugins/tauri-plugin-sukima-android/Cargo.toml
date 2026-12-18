@@ -1,0 +1,20 @@
+[package]
+name = "tauri-plugin-sukima-android"
+description = "Android parts of sukima: Keystore secrets, Google authorization, home screen widget"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+links = "tauri-plugin-sukima-android"
+
+[dependencies]
+tauri = { version = "2.13.0", features = [] }
+serde = { version = "1.0.230", features = ["derive"] }
+thiserror = "2.0.21"
+
+[build-dependencies]
+tauri-plugin = { version = "2.7.4", features = ["build"] }
+
+[lints]
+workspace = true

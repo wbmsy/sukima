@@ -1,0 +1,12 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "The main window may call sukima's own commands, and handle Android's back button (close a sheet, go back to today, then quit).",
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    "core:app:allow-register-listener",
+    "core:app:allow-remove-listener",
+    "core:app:allow-exit"
+  ]
+}

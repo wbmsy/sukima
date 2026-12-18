@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 558aaf47363bc6a70f1b299308787c6c796d6c8e9d5f339a9d23834bbd6d283e # shrinks to events = [Interval { start: 2026-12-11T01:01:00Z, end: 2026-12-11T01:01:00Z }], buffer = 0, min_gap = 0
