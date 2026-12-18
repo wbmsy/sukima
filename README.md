@@ -2,6 +2,8 @@
 
 [English](README.en.md)
 
+![sukima イメージ](docs/images/preview.jpg)
+
 予定と予定のあいだに生まれる「隙間時間」を自動で見つけ、長さ・場所・体力に合うタスクをすぐ提案する、ローカルファーストなスケジュール＆タスク管理システムです。
 
 Rust（Cargo ワークスペース）＋ Tauri 2（Linux / Windows / Android）＋ CLI ＋ Cloudflare Worker（E2E 暗号化同期）で構成されています。

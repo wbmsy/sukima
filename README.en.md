@@ -2,6 +2,8 @@
 
 [日本語](README.md)
 
+![sukima preview](docs/images/preview.jpg)
+
 A local-first schedule & task system designed to automatically detect free "gaps" between events and suggest tasks that fit the available duration, location, and energy level.
 
 Built with Rust (Cargo workspace), Tauri 2 (Linux / Windows / Android), CLI, and a self-hosted Cloudflare Worker for end-to-end encrypted sync.
