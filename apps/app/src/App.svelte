@@ -41,7 +41,6 @@
     id: string | null;
     date: string;
     start?: string;
-    untimed?: boolean;
     gap?: { start: string; end: string };
   } | null>(null);
   /** Day to open on the today tab (from the month view); today when unset. */
@@ -112,10 +111,14 @@
     await applyWidgetChecks();
     gap = null;
     eventSheet = null;
+    if (link.kind === "new") {
+      taskSheet = null;
+      show("tasks");
+      return;
+    }
     if (tab !== "today") show("today");
     const date = new Date().toLocaleDateString("sv-SE");
-    taskSheet =
-      link.kind === "show" ? { id: link.id, date } : { id: null, date, untimed: true };
+    taskSheet = { id: link.id, date };
   }
 
   // Pull down at the top of a screen to sync now (like a browser reload).
@@ -254,7 +257,7 @@
       .then((d) => d && openDay(d))
       .catch(() => {});
     const unlistenDay = api.onOpenDay(openDay);
-    // The task widget: a task to show, or "+" to add one (over today).
+    // The task widget: a task to show, or "+" to open the tasks tab.
     api
       .openedTask()
       .then((t) => t && openTask(t))
@@ -382,7 +385,6 @@
       id={taskSheet.id}
       date={taskSheet.date}
       start={taskSheet.start}
-      untimed={taskSheet.untimed}
       gap={taskSheet.gap}
       onClose={() => (taskSheet = null)}
       onChanged={(d: string) => today?.load(d)}

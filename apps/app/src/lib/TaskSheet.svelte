@@ -8,7 +8,6 @@
     id,
     date,
     start: startAt,
-    untimed = false,
     gap,
     onClose,
     onChanged,
@@ -18,8 +17,6 @@
     date: string;
     /** When adding: the start to offer ("HH:MM"; from a gap). */
     start?: string;
-    /** When adding: start without a time (the task widget's ＋). */
-    untimed?: boolean;
     /** When adding from a gap: the gap ("HH:MM"), so the task can fill it. */
     gap?: { start: string; end: string };
     onClose: () => void;
@@ -115,7 +112,7 @@
     if (id === null) {
       const now = new Date();
       day = date;
-      timed = !untimed;
+      timed = true;
       start = startAt
         ? startAt
         : date === now.toLocaleDateString("sv-SE")
