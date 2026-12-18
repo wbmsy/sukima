@@ -1,16 +1,87 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#fdfcf9"/>
-      <stop offset="100%" stop-color="#f3f1ea"/>
+    <linearGradient id="bg" x1="0.15" y1="0" x2="0.85" y2="1">
+      <stop offset="0%" stop-color="#fffefb"/>
+      <stop offset="55%" stop-color="#f6f3eb"/>
+      <stop offset="100%" stop-color="#e9e4d6"/>
     </linearGradient>
-    <linearGradient id="gap" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#2c9972"/>
-      <stop offset="100%" stop-color="#21805e"/>
+    <linearGradient id="borderGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#e6e1d5"/>
+      <stop offset="100%" stop-color="#cfc9b8"/>
     </linearGradient>
+    <radialGradient id="aura" cx="0.5" cy="0.5" r="0.46">
+      <stop offset="0%" stop-color="#2ca378" stop-opacity="0.15"/>
+      <stop offset="55%" stop-color="#2ca378" stop-opacity="0.045"/>
+      <stop offset="100%" stop-color="#2ca378" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="innerRim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.92"/>
+      <stop offset="45%" stop-color="#ffffff" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#c4bda9" stop-opacity="0.22"/>
+    </linearGradient>
+    <linearGradient id="track" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#182723" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#182723" stop-opacity="0.035"/>
+    </linearGradient>
+    <linearGradient id="darkBar" x1="0.12" y1="0" x2="0.88" y2="1">
+      <stop offset="0%" stop-color="#304841"/>
+      <stop offset="46%" stop-color="#1b2c27"/>
+      <stop offset="100%" stop-color="#0f1a17"/>
+    </linearGradient>
+    <linearGradient id="darkRim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.24"/>
+      <stop offset="50%" stop-color="#ffffff" stop-opacity="0.03"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0.22"/>
+    </linearGradient>
+    <linearGradient id="gapBar" x1="0.08" y1="0" x2="0.92" y2="1">
+      <stop offset="0%" stop-color="#42cf9c"/>
+      <stop offset="48%" stop-color="#23966d"/>
+      <stop offset="100%" stop-color="#136a4b"/>
+    </linearGradient>
+    <linearGradient id="gapRim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#d2ffef" stop-opacity="0.62"/>
+      <stop offset="48%" stop-color="#ffffff" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#083d29" stop-opacity="0.24"/>
+    </linearGradient>
+    <radialGradient id="gapSheen" cx="0.35" cy="0.1" r="0.75">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.26"/>
+      <stop offset="60%" stop-color="#ffffff" stop-opacity="0.04"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="darkShadow" x="-20%" y="-25%" width="140%" height="180%">
+      <feDropShadow dx="0" dy="14" stdDeviation="15" flood-color="#111f1b" flood-opacity="0.24"/>
+    </filter>
+    <filter id="gapShadow" x="-25%" y="-30%" width="150%" height="195%">
+      <feDropShadow dx="0" dy="16" stdDeviation="20" flood-color="#167855" flood-opacity="0.4"/>
+    </filter>
   </defs>
-  <rect x="6" y="6" width="1012" height="1012" rx="224" fill="url(#bg)" stroke="#e6e4dc" stroke-width="12"/>
-  <rect x="172" y="216" width="368" height="152" rx="76" fill="#1b2a26"/>
-  <rect x="328" y="436" width="368" height="152" rx="76" fill="url(#gap)"/>
-  <rect x="484" y="656" width="368" height="152" rx="76" fill="#1b2a26"/>
+
+  <!-- Base rounded tile -->
+  <rect x="8" y="8" width="1008" height="1008" rx="228" fill="url(#bg)" stroke="url(#borderGrad)" stroke-width="6"/>
+  <rect x="8" y="8" width="1008" height="1008" rx="228" fill="url(#aura)"/>
+  <rect x="14" y="14" width="996" height="996" rx="222" fill="none" stroke="url(#innerRim)" stroke-width="5"/>
+
+  <!-- Subtle recessed timeline tracks -->
+  <rect x="230" y="285" width="564" height="112" rx="56" fill="url(#track)" stroke="#182723" stroke-opacity="0.05" stroke-width="2"/>
+  <rect x="230" y="456" width="564" height="112" rx="56" fill="url(#track)" stroke="#182723" stroke-opacity="0.05" stroke-width="2"/>
+  <rect x="230" y="627" width="564" height="112" rx="56" fill="url(#track)" stroke="#182723" stroke-opacity="0.05" stroke-width="2"/>
+
+  <!-- Top scheduled block -->
+  <g filter="url(#darkShadow)">
+    <rect x="230" y="285" width="292" height="112" rx="56" fill="url(#darkBar)"/>
+    <rect x="232" y="287" width="288" height="108" rx="54" fill="none" stroke="url(#darkRim)" stroke-width="3"/>
+  </g>
+
+  <!-- Center gap (sukima) hero block -->
+  <g filter="url(#gapShadow)">
+    <rect x="366" y="456" width="292" height="112" rx="56" fill="url(#gapBar)"/>
+    <rect x="366" y="456" width="292" height="112" rx="56" fill="url(#gapSheen)"/>
+    <rect x="368" y="458" width="288" height="108" rx="54" fill="none" stroke="url(#gapRim)" stroke-width="3.5"/>
+  </g>
+
+  <!-- Bottom scheduled block -->
+  <g filter="url(#darkShadow)">
+    <rect x="502" y="627" width="292" height="112" rx="56" fill="url(#darkBar)"/>
+    <rect x="504" y="629" width="288" height="108" rx="54" fill="none" stroke="url(#darkRim)" stroke-width="3"/>
+  </g>
 </svg>
