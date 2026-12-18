@@ -339,8 +339,8 @@ fn usable(start: DateTime<Utc>, end: DateTime<Utc>, now: DateTime<Utc>) -> Resul
     Ok(Gap { start, end })
 }
 
-/// Top suggestions for a gap. `location` is `home`, `out` or absent;
-/// without `energy` it is inferred from the time of day.
+/// All fitting suggestions for a gap, ranked best match first. `location` is
+/// `home`, `out` or absent; without `energy` it is inferred from the time of day.
 pub fn suggest(
     store: &Store,
     start: DateTime<Utc>,
@@ -363,7 +363,7 @@ pub fn suggest(
         energy,
     };
     let tasks = store.tasks()?;
-    let suggestions = RuleSuggester::default()
+    let suggestions = RuleSuggester { limit: usize::MAX }
         .suggest(&gap, &ctx, &tasks)
         .into_iter()
         .filter_map(|s| {
@@ -560,6 +560,16 @@ mod tests {
         assert_ne!(v.suggestions[0].reason, "");
 
         assert!(suggest(&store, at(13, 0), at(14, 0), None, None, at(14, 0)).is_err());
+    }
+
+    #[test]
+    fn suggestions_are_not_limited_to_three() {
+        let mut store = Store::open_in_memory().unwrap();
+        for i in 1..=5 {
+            add(&mut store, input(&format!("タスク{i}"), 10), at(9, 0)).unwrap();
+        }
+        let v = suggest(&store, at(13, 0), at(14, 0), None, None, at(12, 0)).unwrap();
+        assert_eq!(v.suggestions.len(), 5);
     }
 
     #[test]
