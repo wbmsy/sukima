@@ -263,7 +263,12 @@
       {:else if task.status === "passed"}時間が過ぎたので完了にしています
       {:else}未予定{/if}
     </p>
-    {#if task.notes}<p class="notes">{task.notes}</p>{/if}
+    {#if task.notes}
+      <div class="notes-wrap">
+        <span class="notes-label">メモ</span>
+        <p class="notes">{task.notes}</p>
+      </div>
+    {/if}
 
     <form class="move" onsubmit={move}>
       <fieldset disabled={busy}>
@@ -403,9 +408,28 @@
     color: var(--muted);
     font-size: 0.85rem;
   }
+  .notes-wrap {
+    margin-top: 10px;
+  }
+  .notes-label {
+    display: block;
+    margin-bottom: 4px;
+    color: var(--muted);
+    font-size: 0.78rem;
+  }
   .notes {
-    white-space: pre-line;
+    margin: 0;
+    padding: 10px 12px;
+    border-radius: var(--radius);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
     font-size: 0.9rem;
+    line-height: 1.65;
+    max-height: 32vh;
+    overflow-y: auto;
+    user-select: text;
   }
   .error {
     padding: 8px 10px;

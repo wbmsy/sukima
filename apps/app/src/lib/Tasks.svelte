@@ -172,6 +172,20 @@
     if (e.key === "Escape" && formOpen) closeForm();
   }
 
+  /** Grows the notes textarea to fit its text (up to its CSS max-height). */
+  function autogrow(node: HTMLTextAreaElement, _value: string) {
+    const resize = () => {
+      node.style.height = "auto";
+      node.style.height = `${node.scrollHeight}px`;
+    };
+    resize();
+    return {
+      update() {
+        resize();
+      },
+    };
+  }
+
   onMount(() => {
     load();
   });
@@ -268,7 +282,14 @@
         onPick={usePick}
         onError={(m) => (formError = m)}
       />
-      <textarea bind:value={form.notes} rows="2" placeholder="メモ（任意）" aria-label="メモ"></textarea>
+      <textarea
+        class="notes-input"
+        use:autogrow={form.notes}
+        bind:value={form.notes}
+        rows="4"
+        placeholder="メモ（任意）"
+        aria-label="メモ"
+      ></textarea>
       <div class="row">
         <span class="label">所要</span>
         <div class="chips">
@@ -483,6 +504,16 @@
     background: var(--surface);
     color: var(--text);
   }
+  .form > .notes-input {
+    min-height: 6em;
+    max-height: 36vh;
+    padding: 10px 12px;
+    line-height: 1.65;
+    resize: vertical;
+    overflow-y: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
   .row {
     display: flex;
     align-items: center;
@@ -590,15 +621,27 @@
     font-size: 0.78rem;
   }
   .notes {
-    color: var(--muted);
-    font-size: 0.78rem;
-    white-space: pre-line;
+    margin-top: 4px;
+    padding: 4px 8px;
+    width: 100%;
+    border-left: 2px solid var(--line);
+    border-radius: 0 4px 4px 0;
+    background: color-mix(in srgb, var(--surface) 60%, var(--bg));
+    color: var(--text);
+    opacity: 0.82;
+    font-size: 0.82rem;
+    line-height: 1.55;
+    white-space: pre-wrap;
     overflow-wrap: anywhere;
     display: -webkit-box;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
     -webkit-box-orient: vertical;
     overflow: hidden;
+  }
+  .done .notes {
+    color: var(--muted);
+    opacity: 0.75;
   }
   .section {
     margin: 14px 16px 0;
