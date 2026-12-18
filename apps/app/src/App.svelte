@@ -48,6 +48,7 @@
   let sync = $state<SyncStatus | null>(null);
   let today = $state<ReturnType<typeof Today> | null>(null);
   let month = $state<{ reload: () => Promise<void>; step: (by: -1 | 1) => void } | null>(null);
+  let tasksView = $state<{ closeForm: () => boolean } | null>(null);
   let suggestSheet = $state<{ closeDetail: () => boolean } | null>(null);
 
   const tabs: { id: Tab; label: string; icon: string }[] = [
@@ -154,8 +155,8 @@
   const swipeable = () => tab === "today" || tab === "month";
 
   function pullStart(e: TouchEvent) {
-    // Not inside a sheet (they scroll themselves).
-    const sheetOpen = eventSheet || taskSheet || gap;
+    // Not inside a sheet or dialog (they scroll themselves).
+    const sheetOpen = Boolean(eventSheet || taskSheet || gap || document.querySelector('[role="dialog"]'));
     const t = e.touches[0];
     touchFrom = sheetOpen || e.touches.length > 1 ? null : { x: t.clientX, y: t.clientY, at: Date.now() };
     touchLast = { x: t.clientX, y: t.clientY };
@@ -275,6 +276,8 @@
       else if (taskSheet) taskSheet = null;
       else if (gap) {
         if (!suggestSheet?.closeDetail()) gap = null;
+      } else if (tab === "tasks" && tasksView?.closeForm()) {
+        // Closed the task form popup.
       } else if (tab !== "today") show("today");
       else void exit(0);
     }).catch(() => null);
@@ -353,7 +356,7 @@
     {/await}
   {:else if tab === "tasks"}
     {#key tasksRev}
-      {#await Tasks() then C}<C />{/await}
+      {#await Tasks() then C}<C bind:this={tasksView} />{/await}
     {/key}
   {:else if tab === "review"}
     {#await Review() then C}<C />{/await}

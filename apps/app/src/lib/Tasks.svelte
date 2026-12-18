@@ -19,6 +19,8 @@
 
   let tasks = $state<Task[]>([]);
   let error = $state("");
+  let formError = $state("");
+  let formOpen = $state(false);
   let editing = $state<string | null>(null);
   let showDone = $state(false);
 
@@ -82,16 +84,35 @@
     }
   }
 
+  async function runForm(f: () => Promise<unknown>): Promise<boolean> {
+    try {
+      await f();
+      formError = "";
+      error = "";
+      await load();
+      return true;
+    } catch (e) {
+      formError = errorText(e);
+      return false;
+    }
+  }
+
   async function submit(e: SubmitEvent) {
     e.preventDefault();
     const input = { ...form, estimate_min: Number(form.estimate_min) };
-    await run(() => (editing ? api.taskUpdate(editing, input) : api.taskAdd(input)));
-    if (!error) {
-      form = blank();
-      editing = null;
+    const ok = await runForm(() => (editing ? api.taskUpdate(editing, input) : api.taskAdd(input)));
+    if (ok) {
       // Leave the focus alone: on a phone it would bring the keyboard back.
       titleInput?.blur();
+      closeForm();
     }
+  }
+
+  function openAdd() {
+    editing = null;
+    form = blank();
+    formError = "";
+    formOpen = true;
   }
 
   function edit(t: Task) {
@@ -107,7 +128,8 @@
       date: t.scheduled?.date ?? null,
       start: t.scheduled?.start ?? null,
     };
-    titleInput?.focus();
+    formError = "";
+    formOpen = true;
   }
 
   /** A favorite fills the form (the notes, repeat and time stay). */
@@ -123,23 +145,31 @@
    * leaves the one being edited as it was. */
   async function duplicate() {
     const input = { ...form, estimate_min: Number(form.estimate_min), date: null, start: null };
-    await run(() => api.taskAdd(input));
-    if (!error) cancel();
+    if (await runForm(() => api.taskAdd(input))) closeForm();
   }
 
   /** Deletes at once; App offers 元に戻す for a few seconds. */
   async function remove(t: Task) {
     await run(() => api.taskRemove(t.id));
-    if (editing === t.id) cancel();
+    if (editing === t.id) closeForm();
     offerUndo(`「${t.title}」を削除しました`, async () => {
       await api.taskRestore(t.id);
       await load();
     });
   }
 
-  function cancel() {
+  /** Closes the add/edit popup (returns true if it was open). */
+  export function closeForm(): boolean {
+    if (!formOpen) return false;
+    formOpen = false;
     editing = null;
     form = blank();
+    formError = "";
+    return true;
+  }
+
+  function onKey(e: KeyboardEvent) {
+    if (e.key === "Escape" && formOpen) closeForm();
   }
 
   onMount(() => {
@@ -147,119 +177,15 @@
   });
 </script>
 
-<header>
-  <h1>タスク</h1>
-  <p class="sub">隙間時間にやりたいこと</p>
-</header>
+<svelte:window onkeydown={onKey} />
 
-<form class="form" onsubmit={submit}>
-  <input
-    bind:this={titleInput}
-    bind:value={form.title}
-    placeholder="例：メールを返す"
-    aria-label="タイトル"
-    required
-  />
-  <Favorites
-    current={() => ({
-      title: form.title,
-      estimate_min: Number(form.estimate_min),
-      place: form.place,
-      energy: form.energy,
-      priority: form.priority,
-    })}
-    onPick={usePick}
-    onError={(m) => (error = m)}
-  />
-  <textarea bind:value={form.notes} rows="2" placeholder="メモ（任意）" aria-label="メモ"></textarea>
-  <div class="row">
-    <span class="label">所要</span>
-    <div class="chips">
-      {#each minuteChoices as m (m)}
-        <button
-          type="button"
-          class:on={form.estimate_min === m}
-          onclick={() => (form.estimate_min = m)}>{m}分</button
-        >
-      {/each}
-      <input
-        class="num tabular"
-        type="number"
-        min="1"
-        max="1440"
-        bind:value={form.estimate_min}
-        aria-label="所要時間（分）"
-      />
-    </div>
+<header>
+  <div>
+    <h1>タスク</h1>
+    <p class="sub">隙間時間にやりたいこと</p>
   </div>
-  <div class="row">
-    <span class="label">場所</span>
-    <div class="chips">
-      {#each Object.entries(placeLabel) as [value, label] (value)}
-        <button
-          type="button"
-          class:on={form.place === value}
-          onclick={() => (form.place = value as Place)}>{label}</button
-        >
-      {/each}
-    </div>
-  </div>
-  <div class="row">
-    <span class="label">体力</span>
-    <div class="chips">
-      {#each Object.entries(energyLabel) as [value, label] (value)}
-        <button
-          type="button"
-          class:on={form.energy === value}
-          onclick={() => (form.energy = value as Energy)}>{label}</button
-        >
-      {/each}
-    </div>
-  </div>
-  <div class="row">
-    <span class="label">優先度</span>
-    <div class="chips">
-      {#each [1, 2, 3] as p (p)}
-        <button type="button" class:on={form.priority === p} onclick={() => (form.priority = p)}
-          >{p === 1 ? "高" : p === 2 ? "中" : "低"}</button
-        >
-      {/each}
-    </div>
-  </div>
-  <div class="row">
-    <span class="label">繰り返し</span>
-    <div class="chips">
-      {#each Object.entries(repeatLabel) as [value, label] (value)}
-        <button
-          type="button"
-          class:on={form.repeat === value}
-          onclick={() => (form.repeat = value as Repeat)}>{label}</button
-        >
-      {/each}
-    </div>
-  </div>
-  <div class="row">
-    <span class="label">時間</span>
-    <div class="chips time">
-      <label class="check">
-        <input type="checkbox" checked={timed} onchange={(e) => toggleTime(e.currentTarget.checked)} />
-        決める
-      </label>
-      {#if timed}
-        <input class="date" type="date" bind:value={form.date} aria-label="日付" />
-        <input class="clock tabular" type="time" bind:value={form.start} aria-label="開始" />
-        <span class="hint">から{form.estimate_min}分</span>
-      {/if}
-    </div>
-  </div>
-  <div class="submit">
-    {#if editing}
-      <button type="button" class="ghost" onclick={cancel}>やめる</button>
-      <button type="button" class="ghost" onclick={duplicate}>複製して追加</button>
-    {/if}
-    <button type="submit" class="primary">{editing ? "保存" : "追加"}</button>
-  </div>
-</form>
+  <button type="button" class="add-btn" onclick={openAdd}>＋ 追加</button>
+</header>
 
 {#if error}
   <p class="error" role="alert">{error}</p>
@@ -312,6 +238,128 @@
   {/if}
 {/if}
 
+{#if formOpen}
+  <div class="backdrop" role="presentation" onclick={closeForm}></div>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="task-form-title" tabindex="-1">
+    <div class="handle"></div>
+    <div class="sheet-head">
+      <h2 id="task-form-title">{editing ? "タスクを編集" : "タスクを追加"}</h2>
+      <button type="button" class="close-btn" aria-label="閉じる" onclick={closeForm}>×</button>
+    </div>
+    {#if formError}
+      <p class="error form-error" role="alert">{formError}</p>
+    {/if}
+    <form class="form" onsubmit={submit}>
+      <input
+        bind:this={titleInput}
+        bind:value={form.title}
+        placeholder="例：メールを返す"
+        aria-label="タイトル"
+        required
+      />
+      <Favorites
+        current={() => ({
+          title: form.title,
+          estimate_min: Number(form.estimate_min),
+          place: form.place,
+          energy: form.energy,
+          priority: form.priority,
+        })}
+        onPick={usePick}
+        onError={(m) => (formError = m)}
+      />
+      <textarea bind:value={form.notes} rows="2" placeholder="メモ（任意）" aria-label="メモ"></textarea>
+      <div class="row">
+        <span class="label">所要</span>
+        <div class="chips">
+          {#each minuteChoices as m (m)}
+            <button
+              type="button"
+              class:on={form.estimate_min === m}
+              onclick={() => (form.estimate_min = m)}>{m}分</button
+            >
+          {/each}
+          <input
+            class="num tabular"
+            type="number"
+            min="1"
+            max="1440"
+            bind:value={form.estimate_min}
+            aria-label="所要時間（分）"
+          />
+        </div>
+      </div>
+      <div class="row">
+        <span class="label">場所</span>
+        <div class="chips">
+          {#each Object.entries(placeLabel) as [value, label] (value)}
+            <button
+              type="button"
+              class:on={form.place === value}
+              onclick={() => (form.place = value as Place)}>{label}</button
+            >
+          {/each}
+        </div>
+      </div>
+      <div class="row">
+        <span class="label">体力</span>
+        <div class="chips">
+          {#each Object.entries(energyLabel) as [value, label] (value)}
+            <button
+              type="button"
+              class:on={form.energy === value}
+              onclick={() => (form.energy = value as Energy)}>{label}</button
+            >
+          {/each}
+        </div>
+      </div>
+      <div class="row">
+        <span class="label">優先度</span>
+        <div class="chips">
+          {#each [1, 2, 3] as p (p)}
+            <button type="button" class:on={form.priority === p} onclick={() => (form.priority = p)}
+              >{p === 1 ? "高" : p === 2 ? "中" : "低"}</button
+            >
+          {/each}
+        </div>
+      </div>
+      <div class="row">
+        <span class="label">繰り返し</span>
+        <div class="chips">
+          {#each Object.entries(repeatLabel) as [value, label] (value)}
+            <button
+              type="button"
+              class:on={form.repeat === value}
+              onclick={() => (form.repeat = value as Repeat)}>{label}</button
+            >
+          {/each}
+        </div>
+      </div>
+      <div class="row">
+        <span class="label">時間</span>
+        <div class="chips time">
+          <label class="check">
+            <input type="checkbox" checked={timed} onchange={(e) => toggleTime(e.currentTarget.checked)} />
+            決める
+          </label>
+          {#if timed}
+            <input class="date" type="date" bind:value={form.date} aria-label="日付" />
+            <input class="clock tabular" type="time" bind:value={form.start} aria-label="開始" />
+            <span class="hint">から{form.estimate_min}分</span>
+          {/if}
+        </div>
+      </div>
+      <div class="submit">
+        <button type="button" class="ghost" onclick={closeForm}>やめる</button>
+        {#if editing}
+          <button type="button" class="ghost" onclick={duplicate}>複製して追加</button>
+        {/if}
+        <button type="submit" class="primary">{editing ? "保存" : "追加"}</button>
+      </div>
+    </form>
+  </div>
+{/if}
+
 {#snippet taskRow(t: Task)}
   <li class="task" class:done={t.status === "done" || t.status === "passed"} class:editing={editing === t.id}>
     <input
@@ -345,7 +393,20 @@
 
 <style>
   header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
     padding: 14px 16px 6px;
+  }
+  .add-btn {
+    flex: none;
+    padding: 6px 14px;
+    border-radius: 999px;
+    background: var(--primary);
+    color: var(--on-primary);
+    font-size: 0.85rem;
+    font-weight: 500;
   }
   h1 {
     margin: 0;
@@ -356,14 +417,62 @@
     color: var(--muted);
     font-size: 0.85rem;
   }
-  .form {
-    margin: 8px 12px;
-    padding: 12px;
-    border-radius: var(--radius);
-    background: var(--surface);
-    border: 1px solid var(--line);
-    display: grid;
+  .backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    background: rgb(0 0 0 / 0.35);
+  }
+  .sheet {
+    position: fixed;
+    z-index: 11;
+    left: 50%;
+    bottom: 0;
+    transform: translateX(-50%);
+    width: min(560px, 100%);
+    max-height: 85vh;
+    overflow-y: auto;
+    padding: 8px 16px 20px;
+    border-radius: 16px 16px 0 0;
+    background: var(--bg);
+    box-shadow: 0 -8px 24px rgb(0 0 0 / 0.18);
+  }
+  .handle {
+    width: 40px;
+    height: 4px;
+    margin: 0 auto 10px;
+    border-radius: 2px;
+    background: var(--line);
+  }
+  .sheet-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
     gap: 8px;
+    margin-bottom: 10px;
+  }
+  .sheet-head h2 {
+    margin: 0;
+    font-size: 1.1rem;
+  }
+  .close-btn {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    color: var(--muted);
+    font-size: 1.2rem;
+    line-height: 1;
+  }
+  .close-btn:hover {
+    background: var(--surface);
+    color: var(--text);
+  }
+  .form {
+    display: grid;
+    gap: 10px;
+  }
+  .form-error {
+    margin: 0 0 10px;
   }
   .form > input,
   .form > textarea {
@@ -371,7 +480,7 @@
     padding: 8px 10px;
     border-radius: var(--radius);
     border: 1px solid var(--line);
-    background: var(--bg);
+    background: var(--surface);
     color: var(--text);
   }
   .row {
@@ -408,7 +517,7 @@
     padding: 2px 6px;
     border-radius: var(--radius);
     border: 1px solid var(--line);
-    background: var(--bg);
+    background: var(--surface);
     color: var(--text);
   }
   .submit {
@@ -513,7 +622,7 @@
     padding: 2px 6px;
     border-radius: var(--radius);
     border: 1px solid var(--line);
-    background: var(--bg);
+    background: var(--surface);
     color: var(--text);
   }
   .hint {
