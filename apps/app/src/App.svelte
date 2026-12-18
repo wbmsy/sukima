@@ -49,6 +49,7 @@
   let sync = $state<SyncStatus | null>(null);
   let today = $state<ReturnType<typeof Today> | null>(null);
   let month = $state<{ reload: () => Promise<void>; step: (by: -1 | 1) => void } | null>(null);
+  let suggestSheet = $state<{ closeDetail: () => boolean } | null>(null);
 
   const tabs: { id: Tab; label: string; icon: string }[] = [
     { id: "today", label: "日", icon: "◷" },
@@ -269,8 +270,9 @@
     const back = onBackButtonPress(() => {
       if (eventSheet) eventSheet = null;
       else if (taskSheet) taskSheet = null;
-      else if (gap) gap = null;
-      else if (tab !== "today") show("today");
+      else if (gap) {
+        if (!suggestSheet?.closeDetail()) gap = null;
+      } else if (tab !== "today") show("today");
       else void exit(0);
     }).catch(() => null);
     // Background sync: redraw after each one. Only the end is looked at: the
@@ -391,6 +393,7 @@
 {#if gap}
   {#await SuggestSheet() then C}
     <C
+      bind:this={suggestSheet}
       gap={gap}
       onClose={() => (gap = null)}
       onChanged={() => today?.load()}

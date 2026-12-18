@@ -5,8 +5,10 @@
     energyLabel,
     errorText,
     placeLabel,
+    repeatLabel,
     type Energy,
     type GapItem,
+    type Suggestion,
     type SuggestView,
   } from "./api";
 
@@ -28,6 +30,7 @@
   let energy = $state<Energy | undefined>(undefined);
   let view = $state<SuggestView | null>(null);
   let skipped = $state<string[]>([]);
+  let detail = $state<Suggestion | null>(null);
   let error = $state("");
   let busy = $state(false);
   /** When "start" puts the task ("HH:MM"); follows the gap until changed. */
@@ -37,6 +40,15 @@
   const visible = $derived(
     view ? view.suggestions.filter((s) => !skipped.includes(s.task.id)) : [],
   );
+
+  const priorityLabel = (p: number) => (p === 1 ? "高" : p === 2 ? "中" : "低");
+
+  /** Closes the task detail popup first (used by Android's back button). */
+  export function closeDetail(): boolean {
+    if (!detail) return false;
+    detail = null;
+    return true;
+  }
 
   async function load() {
     try {
@@ -68,7 +80,9 @@
   }
 
   function onKey(e: KeyboardEvent) {
-    if (e.key === "Escape") onClose();
+    if (e.key !== "Escape") return;
+    if (detail) detail = null;
+    else onClose();
   }
 </script>
 
@@ -129,12 +143,14 @@
   <ol class="list">
     {#each visible as s, i (s.task.id)}
       <li class="card">
-        <div class="head">
-          <span class="rank">{i + 1}</span>
-          <span class="name">{s.task.title}</span>
-          <span class="est tabular">{s.task.estimate_min}分</span>
-        </div>
-        <p class="reason">{s.reason}</p>
+        <button type="button" class="card-body" onclick={() => (detail = s)}>
+          <div class="head">
+            <span class="rank">{i + 1}</span>
+            <span class="name">{s.task.title}</span>
+            <span class="est tabular">{s.task.estimate_min}分</span>
+          </div>
+          <p class="reason">{s.reason}</p>
+        </button>
         <div class="actions">
           <button
             class="primary"
@@ -150,6 +166,57 @@
 
   <button class="add" onclick={() => onAddTask(at || gap.start)}>＋ タスクを追加</button>
 </div>
+
+{#if detail}
+  {@const task = detail.task}
+  <div class="detail-backdrop" role="presentation" onclick={() => (detail = null)}></div>
+  <div class="detail" role="dialog" aria-modal="true" aria-labelledby="suggest-detail-title" tabindex="-1">
+    <div class="detail-head">
+      <h3 id="suggest-detail-title">{task.title}</h3>
+      <button type="button" class="detail-close" aria-label="閉じる" onclick={() => (detail = null)}>×</button>
+    </div>
+    <dl class="meta">
+      <div>
+        <dt>所要</dt>
+        <dd class="tabular">{duration(task.estimate_min)}</dd>
+      </div>
+      <div>
+        <dt>場所</dt>
+        <dd>{placeLabel[task.place]}</dd>
+      </div>
+      <div>
+        <dt>体力</dt>
+        <dd>{energyLabel[task.energy]}</dd>
+      </div>
+      <div>
+        <dt>優先度</dt>
+        <dd class:prio={task.priority === 1}>{priorityLabel(task.priority)}</dd>
+      </div>
+      {#if task.repeat !== "never"}
+        <div>
+          <dt>繰り返し</dt>
+          <dd>{repeatLabel[task.repeat]}</dd>
+        </div>
+      {/if}
+    </dl>
+    <p class="detail-reason">{detail.reason}</p>
+    {#if task.notes}
+      <div class="detail-notes-wrap">
+        <span class="detail-notes-label">メモ</span>
+        <p class="detail-notes">{task.notes}</p>
+      </div>
+    {/if}
+    <div class="actions">
+      <button
+        class="primary"
+        disabled={busy}
+        onclick={() => act(() => api.taskStart(task.id, gap.start_at, gap.end_at, at || undefined))}
+      >始める</button>
+      <button disabled={busy} onclick={() => act(() => api.taskDoneInGap(task.id, gap.start_at, gap.end_at))}>済み</button>
+      <button type="button" onclick={() => (detail = null)}>閉じる</button>
+    </div>
+  </div>
+{/if}
 
 <style>
   .at {
@@ -267,6 +334,15 @@
     background: var(--surface);
     border: 1px solid var(--line);
   }
+  .card-body {
+    display: block;
+    width: 100%;
+    text-align: left;
+    border-radius: 6px;
+  }
+  .card-body:hover .name {
+    color: var(--accent);
+  }
   .head {
     display: flex;
     align-items: baseline;
@@ -289,6 +365,110 @@
     margin: 4px 0 8px;
     color: var(--muted);
     font-size: 0.85rem;
+  }
+  .detail-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    background: rgb(0 0 0 / 0.45);
+  }
+  .detail {
+    position: fixed;
+    z-index: 21;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: min(480px, calc(100% - 28px));
+    max-height: 80vh;
+    overflow-y: auto;
+    padding: 16px;
+    border-radius: 14px;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    box-shadow: 0 12px 32px rgb(0 0 0 / 0.28);
+  }
+  .detail-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  .detail-head h3 {
+    flex: 1;
+    margin: 0;
+    font-size: 1.08rem;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+  .detail-close {
+    flex: none;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    color: var(--muted);
+    font-size: 1.2rem;
+    line-height: 1;
+  }
+  .detail-close:hover {
+    background: var(--surface);
+    color: var(--text);
+  }
+  .meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 12px 0 0;
+  }
+  .meta > div {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    font-size: 0.8rem;
+  }
+  .meta dt {
+    color: var(--muted);
+  }
+  .meta dd {
+    margin: 0;
+    font-weight: 500;
+  }
+  .meta dd.prio {
+    color: var(--now);
+  }
+  .detail-reason {
+    margin: 10px 0 0;
+    color: var(--muted);
+    font-size: 0.85rem;
+    line-height: 1.5;
+  }
+  .detail-notes-wrap {
+    margin-top: 12px;
+  }
+  .detail-notes-label {
+    display: block;
+    margin-bottom: 4px;
+    color: var(--muted);
+    font-size: 0.78rem;
+  }
+  .detail-notes {
+    margin: 0;
+    padding: 10px 12px;
+    border-radius: var(--radius);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font-size: 0.9rem;
+    line-height: 1.65;
+    max-height: 32vh;
+    overflow-y: auto;
+    user-select: text;
+  }
+  .detail .actions {
+    margin-top: 14px;
   }
   .actions {
     display: flex;
