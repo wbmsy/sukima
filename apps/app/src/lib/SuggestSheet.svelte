@@ -41,6 +41,31 @@
     view ? view.suggestions.filter((s) => !skipped.includes(s.task.id)) : [],
   );
 
+  const toMin = (hm: string) => {
+    const [h, m] = hm.split(":").map(Number);
+    return h * 60 + m;
+  };
+  const toHm = (min: number) => {
+    const m = ((min % 1440) + 1440) % 1440;
+    return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+  };
+  /** Normalized "HH:MM" for the chosen start time (or the gap's start). */
+  const startHm = $derived(/^\d\d:\d\d/.test(at) ? at.slice(0, 5) : (view?.start ?? gap.start));
+  const remainingFromAt = $derived.by(() => {
+    const length = (toMin(gap.end) - toMin(gap.start) + 1440) % 1440 || 1440;
+    const offset = (toMin(startHm) - toMin(gap.start) + 1440) % 1440;
+    return offset < length ? length - offset : 0;
+  });
+  function overMinutes(estimateMin: number): number {
+    return remainingFromAt > 0 ? Math.max(0, estimateMin - remainingFromAt) : 0;
+  }
+  function endClock(estimateMin: number): string {
+    return toHm(toMin(startHm) + estimateMin);
+  }
+  const allOverflow = $derived(
+    visible.length > 0 && visible.every((s) => overMinutes(s.task.estimate_min) > 0),
+  );
+
   const priorityLabel = (p: number) => (p === 1 ? "高" : p === 2 ? "中" : "低");
 
   /** Closes the task detail popup first (used by Android's back button). */
@@ -137,12 +162,15 @@
   {/if}
 
   {#if view && visible.length === 0}
-    <p class="empty">この隙間に合うタスクがありません</p>
+    <p class="empty">追加できる未予定のタスクがありません</p>
+  {:else if allOverflow}
+    <p class="empty-note">この隙間に収まるタスクはありません（隙間を過ぎるタスクも追加できます）</p>
   {/if}
 
   <ol class="list">
     {#each visible as s, i (s.task.id)}
-      <li class="card">
+      {@const over = overMinutes(s.task.estimate_min)}
+      <li class="card" class:over={over > 0}>
         <button type="button" class="card-body" onclick={() => (detail = s)}>
           <div class="head">
             <span class="rank">{i + 1}</span>
@@ -150,12 +178,17 @@
             <span class="est tabular">{s.task.estimate_min}分</span>
           </div>
           <p class="reason">{s.reason}</p>
+          {#if over > 0}
+            <p class="warn tabular" role="note">
+              ⚠ 隙間（〜{gap.end}）を{duration(over)}過ぎます（終了予定 {endClock(s.task.estimate_min)}）
+            </p>
+          {/if}
         </button>
         <div class="actions">
           <button
             class="primary"
             disabled={busy}
-            onclick={() => act(() => api.taskStart(s.task.id, gap.start_at, gap.end_at, at || undefined))}
+            onclick={() => act(() => api.taskStart(s.task.id, gap.start_at, gap.end_at, at ? startHm : undefined))}
           >始める</button>
           <button disabled={busy} onclick={() => act(() => api.taskDoneInGap(s.task.id, gap.start_at, gap.end_at))}>済み</button>
           <button disabled={busy} onclick={() => (skipped = [...skipped, s.task.id])}>スキップ</button>
@@ -164,11 +197,12 @@
     {/each}
   </ol>
 
-  <button class="add" onclick={() => onAddTask(at || gap.start)}>＋ タスクを追加</button>
+  <button class="add" onclick={() => onAddTask(startHm || gap.start)}>＋ タスクを追加</button>
 </div>
 
 {#if detail}
   {@const task = detail.task}
+  {@const detailOver = overMinutes(task.estimate_min)}
   <div class="detail-backdrop" role="presentation" onclick={() => (detail = null)}></div>
   <div class="detail" role="dialog" aria-modal="true" aria-labelledby="suggest-detail-title" tabindex="-1">
     <div class="detail-head">
@@ -200,6 +234,11 @@
       {/if}
     </dl>
     <p class="detail-reason">{detail.reason}</p>
+    {#if detailOver > 0}
+      <p class="warn detail-warn tabular" role="note">
+        ⚠ 隙間（〜{gap.end}）を{duration(detailOver)}過ぎます（終了予定 {endClock(task.estimate_min)}）
+      </p>
+    {/if}
     {#if task.notes}
       <div class="detail-notes-wrap">
         <span class="detail-notes-label">メモ</span>
@@ -210,7 +249,7 @@
       <button
         class="primary"
         disabled={busy}
-        onclick={() => act(() => api.taskStart(task.id, gap.start_at, gap.end_at, at || undefined))}
+        onclick={() => act(() => api.taskStart(task.id, gap.start_at, gap.end_at, at ? startHm : undefined))}
       >始める</button>
       <button disabled={busy} onclick={() => act(() => api.taskDoneInGap(task.id, gap.start_at, gap.end_at))}>済み</button>
       <button type="button" onclick={() => (detail = null)}>閉じる</button>
@@ -311,6 +350,11 @@
     color: var(--muted);
     padding: 12px 0 4px;
   }
+  .empty-note {
+    margin: 0 0 8px;
+    color: var(--muted);
+    font-size: 0.82rem;
+  }
   .add {
     display: block;
     width: 100%;
@@ -333,6 +377,21 @@
     border-radius: var(--radius);
     background: var(--surface);
     border: 1px solid var(--line);
+  }
+  .card.over {
+    border-left: 3px solid var(--now);
+  }
+  .warn {
+    margin: 0 0 8px;
+    padding: 5px 8px;
+    border-radius: 6px;
+    background: var(--error-bg);
+    color: var(--error);
+    font-size: 0.8rem;
+    line-height: 1.4;
+  }
+  .detail-warn {
+    margin: 10px 0 0;
   }
   .card-body {
     display: block;

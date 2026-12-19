@@ -316,6 +316,8 @@ pub fn remove(store: &mut Store, id: Uuid, now: DateTime<Utc>) -> Result<(), App
 pub struct SuggestionItem {
     pub task: TaskItem,
     pub reason: String,
+    /// Minutes the estimate exceeds the remaining gap (0 when it fits).
+    pub over_min: i64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -339,8 +341,10 @@ fn usable(start: DateTime<Utc>, end: DateTime<Utc>, now: DateTime<Utc>) -> Resul
     Ok(Gap { start, end })
 }
 
-/// All fitting suggestions for a gap, ranked best match first. `location` is
-/// `home`, `out` or absent; without `energy` it is inferred from the time of day.
+/// All available suggestions for a gap: fitting tasks first (best match first),
+/// followed by tasks longer than the remaining gap (smallest overflow first).
+/// `location` is `home`, `out` or absent; without `energy` it is inferred from
+/// the time of day.
 pub fn suggest(
     store: &Store,
     start: DateTime<Utc>,
@@ -351,6 +355,7 @@ pub fn suggest(
 ) -> Result<SuggestView, AppError> {
     let tz = store.settings()?.tz;
     let gap = usable(start, end, now)?;
+    let available_min = gap.minutes();
     let location = match location {
         Some("home") => Some(Location::Home),
         Some("out") => Some(Location::Out),
@@ -363,7 +368,7 @@ pub fn suggest(
         energy,
     };
     let tasks = store.tasks()?;
-    let suggestions = RuleSuggester { limit: usize::MAX }
+    let mut suggestions: Vec<SuggestionItem> = RuleSuggester { limit: usize::MAX }
         .suggest(&gap, &ctx, &tasks)
         .into_iter()
         .filter_map(|s| {
@@ -371,12 +376,54 @@ pub fn suggest(
             Some(SuggestionItem {
                 task: TaskItem::new(task, now, tz),
                 reason: s.reason,
+                over_min: 0,
             })
         })
         .collect();
+    let mut overflow: Vec<(&Task, i64)> = tasks
+        .iter()
+        .filter(|t| t.is_available(now, tz))
+        .filter(|t| {
+            matches!(
+                (t.place, location),
+                (Place::Anywhere, _)
+                    | (_, None)
+                    | (Place::Home, Some(Location::Home))
+                    | (Place::Out, Some(Location::Out))
+            )
+        })
+        .filter_map(|t| {
+            let over = i64::from(t.estimate_min) - available_min;
+            (over > 0).then_some((t, over))
+        })
+        .collect();
+    overflow.sort_by_key(|(t, over)| (*over, t.priority.level(), t.meta.id));
+    suggestions.extend(overflow.into_iter().map(|(task, over_min)| {
+        let mut reasons = vec![format!(
+            "{available_min}分の隙間を{over_min}分過ぎます（見積もり{}分）",
+            task.estimate_min
+        )];
+        if matches!(
+            (task.place, location),
+            (Place::Home, Some(Location::Home)) | (Place::Out, Some(Location::Out))
+        ) {
+            reasons.push(match task.place {
+                Place::Home => "家でできる".to_owned(),
+                _ => "外出先でできる".to_owned(),
+            });
+        }
+        if task.priority == Priority::High {
+            reasons.push("優先度：高".to_owned());
+        }
+        SuggestionItem {
+            task: TaskItem::new(task, now, tz),
+            reason: reasons.join("、"),
+            over_min,
+        }
+    }));
     Ok(SuggestView {
         range: format!("{}〜{}", clock(start, tz), clock(end, tz)),
-        minutes: gap.minutes(),
+        minutes: available_min,
         start: clock(gap.start, tz),
         current: start <= now,
         suggestions,
@@ -391,8 +438,8 @@ fn floor_minute(t: DateTime<Utc>) -> DateTime<Utc> {
     t - sub
 }
 
-/// "Start" in the suggestion sheet: sets aside time for the task in the
-/// gap for its estimate (at most to the gap's end), from `at` ("HH:MM", a
+/// "Start" in the suggestion sheet: sets aside time for the task for its
+/// estimate (which may extend past the gap's end), from `at` ("HH:MM", a
 /// time in the gap) or else from now (or the gap's start).
 pub fn start(
     store: &mut Store,
@@ -435,7 +482,7 @@ pub fn start(
         // Whole minutes, so the time lines up with the clock.
         floor_minute(gap.start)
     };
-    let end = (start + TimeDelta::minutes(i64::from(task.estimate_min))).min(gap_end);
+    let end = start + TimeDelta::minutes(i64::from(task.estimate_min));
     store.schedule_task(&task_id.to_string(), start, end, &settings, now)?;
     Ok(())
 }
@@ -551,7 +598,7 @@ mod tests {
     }
 
     #[test]
-    fn suggestions_fit_the_rest_of_the_gap() {
+    fn suggestions_list_fitting_tasks_before_overflowing_ones() {
         let mut store = Store::open_in_memory().unwrap();
         add(&mut store, input("短い", 10), at(9, 0)).unwrap();
         add(&mut store, input("長い", 50), at(9, 0)).unwrap();
@@ -560,13 +607,14 @@ mod tests {
         assert!(v.current);
         assert_eq!(v.minutes, 30);
         assert_eq!(v.range, "13:00〜14:00");
-        let titles: Vec<&str> = v
+        let summary: Vec<(&str, i64)> = v
             .suggestions
             .iter()
-            .map(|s| s.task.title.as_str())
+            .map(|s| (s.task.title.as_str(), s.over_min))
             .collect();
-        assert_eq!(titles, vec!["短い"]);
+        assert_eq!(summary, vec![("短い", 0), ("長い", 20)]);
         assert_ne!(v.suggestions[0].reason, "");
+        assert!(v.suggestions[1].reason.contains("20分過ぎます"));
 
         assert!(suggest(&store, at(13, 0), at(14, 0), None, None, at(14, 0)).is_err());
     }
@@ -590,14 +638,14 @@ mod tests {
         let item = list(&store, now).unwrap().remove(0);
         assert_eq!(item.status, TaskStatus::Scheduled);
         let slot = item.scheduled.unwrap();
-        assert_eq!((slot.start.as_str(), slot.end.as_str()), ("13:10", "13:30"));
-        assert_eq!(slot.label, "12/11（金） 13:10〜13:30");
+        assert_eq!((slot.start.as_str(), slot.end.as_str()), ("13:10", "13:55"));
+        assert_eq!(slot.label, "12/11（金） 13:10〜13:55");
         assert_eq!(store.events_between(at(13, 0), at(14, 0)).unwrap().len(), 0);
 
         let day = at(13, 0).with_timezone(&Tz::Asia__Tokyo).date_naive();
         let logs = store.gap_logs_between(day, day).unwrap();
         assert_eq!(logs.len(), 1);
-        assert_eq!((logs[0].gap_start, logs[0].used_min), (at(13, 10), 20));
+        assert_eq!((logs[0].gap_start, logs[0].used_min), (at(13, 10), 45));
         set_done(&mut store, t.id, true, at(13, 40)).unwrap();
         assert!(store.gap_logs_between(day, day).unwrap()[0].completed);
     }
@@ -611,7 +659,7 @@ mod tests {
         assert!(e.message.contains("13:00〜14:00"), "{}", e.message);
         start(&mut store, t.id, at(13, 0), at(14, 0), Some("13:45"), now).unwrap();
         let slot = list(&store, now).unwrap().remove(0).scheduled.unwrap();
-        assert_eq!((slot.start.as_str(), slot.end.as_str()), ("13:45", "14:00"));
+        assert_eq!((slot.start.as_str(), slot.end.as_str()), ("13:45", "14:15"));
         // Even before now, within the gap ("I started a bit ago").
         start(&mut store, t.id, at(13, 0), at(14, 0), Some("13:00"), now).unwrap();
         let slot = list(&store, now).unwrap().remove(0).scheduled.unwrap();

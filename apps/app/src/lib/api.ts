@@ -166,7 +166,7 @@ export type TaskFavorite = {
   priority: number;
 };
 
-export type Suggestion = { task: Task; reason: string };
+export type Suggestion = { task: Task; reason: string; over_min: number };
 
 export type SuggestView = {
   range: string;

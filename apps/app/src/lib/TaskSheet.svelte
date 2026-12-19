@@ -51,14 +51,30 @@
   /** "Fill the gap": the length follows the start up to the gap's end. */
   let fill = $state(false);
 
+  const toMin = (hm: string) => {
+    const [h, m] = hm.split(":").map(Number);
+    return h * 60 + m;
+  };
+  const toHm = (min: number) => {
+    const m = ((min % 1440) + 1440) % 1440;
+    return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+  };
+
   /** Minutes from the start to the end of the gap; 0 when the start is
    * outside the gap. */
   const fillMinutes = $derived.by(() => {
-    if (!gap || !/^\d\d:\d\d$/.test(start)) return 0;
+    if (!gap || !/^\d\d:\d\d/.test(start)) return 0;
     const length = (toMin(gap.end) - toMin(gap.start) + 1440) % 1440 || 1440;
-    const offset = (toMin(start) - toMin(gap.start) + 1440) % 1440;
+    const offset = (toMin(start.slice(0, 5)) - toMin(gap.start) + 1440) % 1440;
     return offset < length ? length - offset : 0;
   });
+
+  const overGapMinutes = $derived(
+    gap && timed && fillMinutes > 0 ? Math.max(0, Number(minutes) - fillMinutes) : 0,
+  );
+  const addEndHm = $derived(
+    /^\d\d:\d\d/.test(start) ? toHm(toMin(start.slice(0, 5)) + Number(minutes)) : "",
+  );
 
   $effect(() => {
     if (fill && fillMinutes > 0) minutes = fillMinutes;
@@ -74,15 +90,6 @@
   let editStart = $state("");
   let editEnd = $state("");
   let confirmRemove = $state(false);
-
-  const toMin = (hm: string) => {
-    const [h, m] = hm.split(":").map(Number);
-    return h * 60 + m;
-  };
-  const toHm = (min: number) => {
-    const m = ((min % 1440) + 1440) % 1440;
-    return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
-  };
   /** The start before the last change, to move the end along with it. */
   let lastStart = "";
 
@@ -245,6 +252,11 @@
             <input class="tabular" type="time" bind:value={start} required aria-label="開始" />
             <span class="note">から{minutes}分{fill && gap ? `（〜${gap.end}）` : ""}</span>
           </div>
+          {#if overGapMinutes > 0}
+            <p class="warn tabular" role="note">
+              ⚠ 隙間（〜{gap?.end}）を{duration(overGapMinutes)}過ぎます（終了予定 {addEndHm}）
+            </p>
+          {/if}
         {/if}
       </fieldset>
       <div class="actions">
@@ -436,6 +448,15 @@
     border-radius: var(--radius);
     background: var(--error-bg);
     color: var(--error);
+  }
+  .warn {
+    margin: 0;
+    padding: 6px 10px;
+    border-radius: var(--radius);
+    background: var(--error-bg);
+    color: var(--error);
+    font-size: 0.82rem;
+    line-height: 1.4;
   }
   .actions {
     display: flex;
