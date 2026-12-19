@@ -52,12 +52,12 @@
   let suggestSheet = $state<{ closeDetail: () => boolean } | null>(null);
   let scroller = $state<HTMLDivElement | null>(null);
 
-  const tabs: { id: Tab; label: string; icon: string }[] = [
-    { id: "today", label: "日", icon: "◷" },
-    { id: "month", label: "月", icon: "▦" },
-    { id: "tasks", label: "タスク", icon: "☰" },
-    { id: "review", label: "振り返り", icon: "▤" },
-    { id: "settings", label: "設定", icon: "⚙" },
+  const tabs: { id: Tab; label: string }[] = [
+    { id: "today", label: "日" },
+    { id: "month", label: "月" },
+    { id: "tasks", label: "タスク" },
+    { id: "review", label: "振り返り" },
+    { id: "settings", label: "設定" },
   ];
 
   function show(t: Tab) {
@@ -431,7 +431,27 @@
       aria-current={tab === t.id ? "page" : undefined}
       onclick={() => show(t.id)}
     >
-      <span class="icon" aria-hidden="true">{t.icon}</span>
+      <span class="icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          {#if t.id === "today"}
+            <circle cx="12" cy="12" r="8.5" />
+            <path d="M12 7.5V12l3 2" />
+          {:else if t.id === "month"}
+            <rect x="3.5" y="5" width="17" height="15.5" rx="2.5" />
+            <path d="M8 3v3.5M16 3v3.5M3.5 10h17" />
+            <path d="M8.5 14h1.5M14 14h1.5M8.5 17.5h1.5M14 17.5h1.5" />
+          {:else if t.id === "tasks"}
+            <path d="M4.5 7h1.5M9.5 7h10M4.5 12h1.5M9.5 12h10M4.5 17h1.5M9.5 17h10" />
+          {:else if t.id === "review"}
+            <path d="M4 19.5h16M7 19.5v-5.5M12 19.5v-11M17 19.5v-8" />
+          {:else}
+            <circle cx="12" cy="12" r="3" />
+            <path
+              d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"
+            />
+          {/if}
+        </svg>
+      </span>
       {t.label}
       {#if t.id === "settings" && sync?.running}<span class="spin" aria-label="同期中"></span>{/if}
     </button>
@@ -555,10 +575,18 @@
     font-weight: 500;
   }
   .icon {
-    font-size: 1.1rem;
-    line-height: 1.5;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 28px;
     padding: 0 16px;
+    margin-bottom: 2px;
     border-radius: 999px;
+  }
+  .icon svg {
+    width: 20px;
+    height: 20px;
+    display: block;
   }
   nav button.on .icon {
     color: var(--accent);
