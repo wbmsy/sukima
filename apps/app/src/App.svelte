@@ -50,6 +50,7 @@
   let month = $state<{ reload: () => Promise<void>; step: (by: -1 | 1) => void } | null>(null);
   let tasksView = $state<{ closeForm: () => boolean } | null>(null);
   let suggestSheet = $state<{ closeDetail: () => boolean } | null>(null);
+  let scroller = $state<HTMLDivElement | null>(null);
 
   const tabs: { id: Tab; label: string; icon: string }[] = [
     { id: "today", label: "日", icon: "◷" },
@@ -62,6 +63,7 @@
   function show(t: Tab) {
     if (t === "today") day = undefined;
     tab = t;
+    scroller?.scrollTo(0, 0);
   }
 
   /** Shows a day on the today tab (from a widget link). */
@@ -162,7 +164,7 @@
     touchLast = { x: t.clientX, y: t.clientY };
     sideways = null;
     // Pulling only from the very top.
-    pullFrom = window.scrollY <= 0 && !sheetOpen && !refreshing ? t.clientY : null;
+    pullFrom = (scroller?.scrollTop ?? 0) <= 0 && !sheetOpen && !refreshing ? t.clientY : null;
   }
 
   function pullMove(e: TouchEvent) {
@@ -179,7 +181,7 @@
     // A sideways move is a swipe, not a pull.
     const across = Math.abs(t.clientX - touchFrom.x) > Math.abs(d);
     // Resists a little, like the native gesture.
-    pull = d > 0 && !across && window.scrollY <= 0 ? Math.min(d * 0.5, PULL_MAX) : 0;
+    pull = d > 0 && !across && (scroller?.scrollTop ?? 0) <= 0 ? Math.min(d * 0.5, PULL_MAX) : 0;
   }
 
   function pullEnd() {
@@ -322,48 +324,52 @@
   </div>
 {/if}
 
-<main
-  class:turning
-  style:transform={drag ? `translateX(${drag}px)` : undefined}
-  style:opacity={drag ? Math.max(0.4, 1 - Math.abs(drag) / window.innerWidth) : undefined}
->
-  {#if tab === "today"}
-    <Today
-      bind:this={today}
-      startDate={day}
-      onGap={(g, d) => {
-        gap = g;
-        gapDate = d;
-      }}
-      onEvent={(id, date) => (eventSheet = { id, date })}
-      onTask={(id, date) => (taskSheet = { id, date })}
-    />
-  {:else if tab === "month"}
-    {#await Month() then C}
-      <C
-        bind:this={month}
-        onDay={(d: string) => {
-          day = d;
-          tab = "today";
-        }}
-        onEvent={(id: string, date: string) => (eventSheet = { id, date })}
-        onTask={(id: string, date: string) => (taskSheet = { id, date })}
-        onGap={(g: GapItem, d: string) => {
+<div class="viewport" bind:this={scroller}>
+  <main
+    class:turning
+    style:transform={drag ? `translateX(${drag}px)` : undefined}
+    style:opacity={drag ? Math.max(0.4, 1 - Math.abs(drag) / window.innerWidth) : undefined}
+  >
+    {#if tab === "today"}
+      <Today
+        bind:this={today}
+        startDate={day}
+        onScrollTop={() => scroller?.scrollTo(0, 0)}
+        onGap={(g, d) => {
           gap = g;
           gapDate = d;
         }}
+        onEvent={(id, date) => (eventSheet = { id, date })}
+        onTask={(id, date) => (taskSheet = { id, date })}
       />
-    {/await}
-  {:else if tab === "tasks"}
-    {#key tasksRev}
-      {#await Tasks() then C}<C bind:this={tasksView} />{/await}
-    {/key}
-  {:else if tab === "review"}
-    {#await Review() then C}<C />{/await}
-  {:else}
-    {#await Settings() then C}<C {sync} />{/await}
-  {/if}
-</main>
+    {:else if tab === "month"}
+      {#await Month() then C}
+        <C
+          bind:this={month}
+          onDay={(d: string) => {
+            day = d;
+            tab = "today";
+            scroller?.scrollTo(0, 0);
+          }}
+          onEvent={(id: string, date: string) => (eventSheet = { id, date })}
+          onTask={(id: string, date: string) => (taskSheet = { id, date })}
+          onGap={(g: GapItem, d: string) => {
+            gap = g;
+            gapDate = d;
+          }}
+        />
+      {/await}
+    {:else if tab === "tasks"}
+      {#key tasksRev}
+        {#await Tasks() then C}<C bind:this={tasksView} />{/await}
+      {/key}
+    {:else if tab === "review"}
+      {#await Review() then C}<C />{/await}
+    {:else}
+      {#await Settings() then C}<C {sync} />{/await}
+    {/if}
+  </main>
+</div>
 
 {#if sync?.error && tab !== "settings"}
   <button class="sync-error" onclick={() => show("settings")}>
@@ -466,11 +472,20 @@
       rotate: 360deg;
     }
   }
+  .viewport {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    overflow-y: auto;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+  }
   main {
     max-width: 640px;
+    width: 100%;
     margin: 0 auto;
-    min-height: 100vh;
-    padding-bottom: 64px;
+    min-height: 100%;
+    padding-bottom: 16px;
     /* Sideways drags turn the page (handled here); the browser scrolls. */
     touch-action: pan-y;
   }
@@ -513,11 +528,10 @@
     font-weight: 600;
   }
   nav {
-    position: fixed;
+    flex: none;
+    position: relative;
     z-index: 5;
-    left: 0;
-    right: 0;
-    bottom: 0;
+    width: 100%;
     display: flex;
     justify-content: center;
     gap: 4px;

@@ -22,11 +22,13 @@
 
   let {
     startDate,
+    onScrollTop,
     onGap,
     onEvent,
     onTask,
   }: {
     startDate?: string;
+    onScrollTop?: () => void;
     onGap?: (gap: GapItem, date: string) => void;
     /** An event was tapped (`id`), or "add" (`null`) on the shown day. */
     onEvent?: (id: string | null, date: string) => void;
@@ -79,7 +81,7 @@
       const changedDay = next.date !== view?.date;
       view = next;
       if (changedDay && next.is_today) scrollToNow();
-      else if (changedDay) window.scrollTo(0, 0);
+      else if (changedDay) onScrollTop?.();
       error = "";
     } catch (e) {
       if (seq === loadSeq) error = errorText(e);

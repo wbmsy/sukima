@@ -590,6 +590,7 @@
     display: flex;
     align-items: center;
     gap: 10px;
+    max-width: 100%;
     padding: 8px 4px;
     border-bottom: 1px solid var(--line);
   }
@@ -597,6 +598,7 @@
     background: var(--gap-bg);
   }
   .task input {
+    flex: none;
     width: 18px;
     height: 18px;
     accent-color: var(--gap);
@@ -604,9 +606,11 @@
   .body {
     flex: 1;
     min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
     display: flex;
     flex-direction: column;
-    align-items: flex-start;
+    align-items: stretch;
     text-align: left;
   }
   .name {
@@ -619,11 +623,12 @@
   .tags {
     color: var(--muted);
     font-size: 0.78rem;
+    overflow-wrap: anywhere;
   }
   .notes {
     margin-top: 4px;
     padding: 4px 8px;
-    width: 100%;
+    max-width: 100%;
     border-left: 2px solid var(--line);
     border-radius: 0 4px 4px 0;
     background: color-mix(in srgb, var(--surface) 60%, var(--bg));
@@ -632,6 +637,7 @@
     font-size: 0.82rem;
     line-height: 1.55;
     white-space: pre-wrap;
+    word-break: break-word;
     overflow-wrap: anywhere;
     display: -webkit-box;
     -webkit-line-clamp: 3;
@@ -680,6 +686,7 @@
     color: var(--muted);
   }
   .undo {
+    flex: none;
     padding: 3px 10px;
     border-radius: 999px;
     border: 1px solid var(--line);
@@ -691,6 +698,7 @@
     font-weight: 500;
   }
   .remove {
+    flex: none;
     width: 28px;
     height: 28px;
     border-radius: 50%;
