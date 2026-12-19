@@ -383,6 +383,14 @@ pub fn suggest(
     })
 }
 
+/// Truncates a timestamp down to whole minutes so minute-resolution clock
+/// values ("HH:MM") match the displayed gap boundaries.
+fn floor_minute(t: DateTime<Utc>) -> DateTime<Utc> {
+    let sub = TimeDelta::seconds(i64::from(chrono::Timelike::second(&t)))
+        + TimeDelta::nanoseconds(i64::from(chrono::Timelike::nanosecond(&t)));
+    t - sub
+}
+
 /// "Start" in the suggestion sheet: sets aside time for the task in the
 /// gap for its estimate (at most to the gap's end), from `at` ("HH:MM", a
 /// time in the gap) or else from now (or the gap's start).
@@ -397,6 +405,7 @@ pub fn start(
     let task = find(store, task_id)?;
     let settings = store.settings()?;
     let tz = settings.tz;
+    let min_start = floor_minute(gap_start);
     let start = if let Some(at) = at.filter(|s| !s.trim().is_empty()) {
         let time = parse_hm(at)?;
         let local = |day: NaiveDate| {
@@ -405,15 +414,15 @@ pub fn start(
                 .earliest()
                 .map(|t| t.to_utc())
         };
-        let day = gap_start.with_timezone(&tz).date_naive();
+        let day = min_start.with_timezone(&tz).date_naive();
         let first = local(day);
         // A gap past midnight: the time may be on the next day.
         let start = match first {
-            Some(t) if t >= gap_start => Some(t),
+            Some(t) if t >= min_start => Some(t),
             _ => day.succ_opt().and_then(local),
         };
         start
-            .filter(|t| gap_start <= *t && *t < gap_end)
+            .filter(|t| min_start <= *t && *t < gap_end)
             .ok_or_else(|| {
                 AppError::new(format!(
                     "隙間（{}〜{}）の中の時刻にしてください",
@@ -424,7 +433,7 @@ pub fn start(
     } else {
         let gap = usable(gap_start, gap_end, now)?;
         // Whole minutes, so the time lines up with the clock.
-        gap.start - TimeDelta::seconds(i64::from(chrono::Timelike::second(&gap.start)))
+        floor_minute(gap.start)
     };
     let end = (start + TimeDelta::minutes(i64::from(task.estimate_min))).min(gap_end);
     store.schedule_task(&task_id.to_string(), start, end, &settings, now)?;
@@ -607,6 +616,30 @@ mod tests {
         start(&mut store, t.id, at(13, 0), at(14, 0), Some("13:00"), now).unwrap();
         let slot = list(&store, now).unwrap().remove(0).scheduled.unwrap();
         assert_eq!((slot.start.as_str(), slot.end.as_str()), ("13:00", "13:30"));
+
+        // Matching the gap's displayed start minute works even if gap_start has seconds/ms.
+        let subminute_start = at(13, 5) + TimeDelta::seconds(18) + TimeDelta::milliseconds(420);
+        start(
+            &mut store,
+            t.id,
+            subminute_start,
+            at(14, 0),
+            Some("13:05"),
+            now,
+        )
+        .unwrap();
+        let slot = list(&store, now).unwrap().remove(0).scheduled.unwrap();
+        assert_eq!((slot.start.as_str(), slot.end.as_str()), ("13:05", "13:35"));
+
+        // Starting without `at` strips nanoseconds as well as seconds.
+        let now_ms = at(13, 10) + TimeDelta::seconds(25) + TimeDelta::milliseconds(750);
+        start(&mut store, t.id, at(13, 0), at(14, 0), None, now_ms).unwrap();
+        let scheduled = store
+            .find_task(&t.id.to_string())
+            .unwrap()
+            .scheduled
+            .unwrap();
+        assert_eq!(scheduled.start, at(13, 10));
     }
 
     #[test]
